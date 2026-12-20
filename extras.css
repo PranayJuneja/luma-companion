@@ -1,0 +1,75 @@
+dialog.backdrop {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: none;
+  margin: 0;
+  color: inherit;
+}
+dialog::backdrop {
+  background: transparent;
+}
+.switchrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sheet h3 {
+  margin: 0.5rem 0 0;
+}
+.sheet label:not(.switchrow) input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+}
+.timeBig small {
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+.toast button {
+  color: #a5eee0;
+  padding: 4px 12px;
+  min-height: 32px;
+}
+.product progress {
+  width: 100%;
+}
+.sheet label {
+  min-width: 0;
+}
+.sheet details label {
+  display: block;
+  margin-top: 10px;
+}
+
+.heroCopy > button {
+  vertical-align: middle;
+}
+@media (max-width: 770px) {
+  .running .duo {
+    display: contents;
+  }
+  .running .product {
+    order: -1;
+  }
+  .running .heroCopy {
+    padding-bottom: 106px;
+  }
+}
+@media (min-width: 771px) {
+  .landscape {
+    mask-image: linear-gradient(90deg, transparent 23%, #000 53%);
+  }
+}
+.sheet label.switchrow input[type="checkbox"] {
+  width: 42px;
+  height: 25px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switchrow input[type="checkbox"],
+  .switchrow input[type="checkbox"]:before {
+    transition: none;
+  }
+}
+
