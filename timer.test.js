@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { schedule, createSession, defaults, hour } from "./timer.js";
+import { schedule, createSession, defaults, hour, anchorOf, time } from "./timer.js";
 const night = +new Date("2027-01-02T22:00");
 const s = { ...defaults, sleep: true, overnight: false, details: true };
 const f = { early: "2027-01-29", mid: "2027-02-01" };
@@ -34,4 +34,20 @@ test("3 days before center vs earliest, discreet text, no stale alerts", () => {
     assert.equal(j.body, "Time to check in");
     assert.equal(schedule({ ...defaults, early }, null, f, j.at + 1).length, 0);
   }
+});
+
+test("reminder anchor: range start by default, most likely date on request", () => {
+  assert.equal(anchorOf({}), "rangeStart");
+  assert.equal(anchorOf({ early: false }), "mostLikely");
+  assert.equal(anchorOf({ early: false, reminders: { anchor: "rangeStart" } }), "rangeStart");
+  const [j] = schedule({ ...defaults, reminders: { anchor: "mostLikely" } }, null, f, night);
+  assert.equal(j.at, +new Date("2027-01-29T09:00"));
+});
+
+test("a session without a check interval still gets a valid due time", () => {
+  const s = createSession({ type: "Tampon" }, night);
+  assert.equal(s.hours, 4);
+  assert.equal(s.due, night + 4 * hour);
+  assert.equal(time(NaN), "—");
+  assert.equal(time(undefined), "—");
 });

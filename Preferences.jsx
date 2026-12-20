@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { enablePush, disablePush, testPush } from "./push";
+import { anchorOf } from "./timer";
 export function Preferences({ db, save, status, refresh, close, arg }) {
   const [s, set] = useState(db.settings);
   const [note, msg] = useState("");
@@ -62,8 +63,54 @@ export function Preferences({ db, save, status, refresh, close, arg }) {
       wait(false);
     }
   }
+  const nested = (k, sub, v) => update(k, { ...(s[k] || {}), [sub]: v });
+  const safety = s.safety || {};
+  const insights = (
+    <>
+      <h3>Cycle insights</h3>
+      <label className="switchrow">
+        <input
+          type="checkbox"
+          checked={s.fertility?.visible !== false}
+          onChange={(e) => nested("fertility", "visible", e.target.checked)}
+        />
+        Show fertility information (estimated fertile window and ovulation)
+      </label>
+      <span className="muted">
+        Calendar estimates can't confirm ovulation. They aren't contraception
+        and can't identify "safe days".
+      </span>
+      <h3>Health notes</h3>
+      <label className="switchrow">
+        <input
+          type="checkbox"
+          checked={safety.discuss !== false}
+          onChange={(e) => nested("safety", "discuss", e.target.checked)}
+        />
+        Show "worth discussing with a doctor" cards
+      </label>
+      <label className="switchrow">
+        <input
+          type="checkbox"
+          checked={safety.urgent !== false}
+          onChange={(e) => {
+            if (
+              !e.target.checked &&
+              !window.confirm(
+                "Turn off \"seek care promptly\" alerts? Luma will no longer warn you about possible toxic shock symptoms while using a tampon, cup or disc.",
+              )
+            )
+              return;
+            nested("safety", "urgent", e.target.checked);
+          }}
+        />
+        Show "seek care promptly" alerts
+      </label>
+    </>
+  );
   const profile = (
     <>
+      {insights}
       <h3>Cycle context</h3>
       <span className="muted">Optional · only saved on this browser</span>
       {list("conditions", [
@@ -73,6 +120,8 @@ export function Preferences({ db, save, status, refresh, close, arg }) {
         "Endometriosis",
         "Thyroid condition",
         "Hormonal contraception",
+        "Pregnant",
+        "Breastfeeding",
         "Other",
         "Unsure",
       ])}
@@ -133,7 +182,16 @@ export function Preferences({ db, save, status, refresh, close, arg }) {
       </label>
       <h3>Period reminders</h3>
       {list("leads", [7, 3, 1, 0])}
-      {toggle("early", "Count from earliest estimate instead of midpoint")}
+      <label>
+        Count reminders from
+        <select
+          value={anchorOf(s)}
+          onChange={(e) => nested("reminders", "anchor", e.target.value)}
+        >
+          <option value="rangeStart">Start of the likely range (earlier)</option>
+          <option value="mostLikely">Best estimate</option>
+        </select>
+      </label>
       {clock("at", "Remind me at")}
       <h3>Sleep</h3>
       {toggle("sleep", "Check 15 minutes before bed and at wake-up")}
@@ -171,7 +229,8 @@ export function Preferences({ db, save, status, refresh, close, arg }) {
         <p>
           Records live in this browser. Clearing its storage loses them. When
           enabled, push subscriptions and reminder timing sync with Convex.
-          Forecasts are unvalidated planning estimates. Never use them for
+          Forecasts are estimates, tested on synthetic data but not yet on
+          real-world data. Never use them for
           contraception.
         </p>
         <p>

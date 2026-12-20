@@ -27,12 +27,32 @@ import "./style.css";
 import { Landscape, Logo } from "./Art";
 import { Calendar, History, Insights, Log, Period, forecast } from "./Cycles";
 import { Product, Editor } from "./Product";
+import {
+  PhaseCard,
+  NextPeriodCard,
+  UrgentAlerts,
+  DiscussCards,
+  DoctorSummary,
+  usePhase,
+} from "./Health";
+import { phaseLabel } from "./prediction/phases.mjs";
+import { logEntry } from "./prediction/engine.mjs";
+import { evaluate, mergeFlags } from "./safety.mjs";
 import { Preferences } from "./Preferences";
 import { schedule, defaults, iso, createSession } from "./timer";
 import { syncPush, pushStatus } from "./push";
 import "./extras.css";
 const key = "luma-v1";
-const empty = { periods: [], logs: {}, sessions: [], settings: defaults };
+const empty = {
+  periods: [],
+  logs: {},
+  sessions: [],
+  settings: defaults,
+  forecastLog: [],
+  safetyFlags: [],
+  // Reserved for future BBT, LH, mucus and wearable data. No UI yet.
+  observations: { bbt: [], lh: [], mucus: [], wearable: [] },
+};
 const channel = new BroadcastChannel(key);
 const nav = {
   Today: House,
@@ -47,6 +67,7 @@ const sheets = {
   period: Period,
   product: Editor,
   settings: Preferences,
+  doctor: DoctorSummary,
 };
 const short = (d) => format(parseISO(d), "MMM d");
 if ("serviceWorker" in navigator)
@@ -80,43 +101,36 @@ function App({ initial }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => tell(null), 5000);
   }
-  function save(patch, undo) {
+  function save(patch, undo, silent) {
     const old = current.current;
+    // Leaving hormonal contraception, pregnancy or breastfeeding restarts the
+    // cycle history used for estimates. Older records are kept, not changed.
     if (
       patch.settings &&
-      old.settings.conditions.includes("Hormonal contraception") &&
-      !patch.settings.conditions.includes("Hormonal contraception")
+      ["Hormonal contraception", "Pregnant", "Breastfeeding"].some(
+        (c) =>
+          old.settings.conditions.includes(c) &&
+          !patch.settings.conditions.includes(c),
+      )
     )
       patch.settings.baseline = today;
     const next = { ...old, ...patch, revision: crypto.randomUUID() };
     if (patch.periods || patch.settings) {
-      const nextEstimate = forecast(next);
-      const previous = old.estimates?.at(-1);
-      const start = next.periods
-        .toSorted((a, b) => a.start.localeCompare(b.start))
-        .at(-1)?.start;
-      if (
-        nextEstimate.mid &&
-        (previous?.mid !== nextEstimate.mid ||
-          previous?.start !== start ||
-          previous?.reason !== nextEstimate.reason)
-      ) {
-        const { early, mid, late, reason, sample } = nextEstimate;
-        next.estimates = [
-          ...(old.estimates || []),
-          {
-            start,
-            early,
-            mid,
-            late,
-            reason,
-            sample,
-            created: Date.now(),
-            version: 1,
-            revision: next.revision,
-          },
+      // forecastLog: one entry per issued forecast (model v2), kept for
+      // accuracy tracking. The v1 `estimates` list is left untouched.
+      const entry = logEntry(forecast(next), today);
+      const previous = old.forecastLog?.at(-1);
+      const same = (a, b) =>
+        a &&
+        b &&
+        ["basedOn", "best", "q10", "q90", "confidence", "model"].every(
+          (k) => a[k] === b[k],
+        );
+      if (entry && !same(entry, previous))
+        next.forecastLog = [
+          ...(old.forecastLog || []),
+          { ...entry, created: Date.now(), revision: next.revision },
         ];
-      }
     }
     current.current = next;
     setDB(next);
@@ -127,7 +141,7 @@ function App({ initial }) {
     })
       .then(() => {
         channel.postMessage("refresh");
-        notice(
+        if (!silent) notice(
           "Saved",
           undo &&
             (() => {
@@ -144,8 +158,11 @@ function App({ initial }) {
   function replace(at = Date.now(), pref, extra = {}) {
     const sessions = db.sessions.slice();
     if (p) sessions[sessions.length - 1] = { ...p, end: at, ...extra };
+    // "Changed now" repeats the current product. Use its saved preferences,
+    // falling back to the session's own settings if none are saved.
+    const own = p && { hours: p.hours, limit: p.limit, name: p.name, size: p.size };
     const choice =
-      pref === undefined && p ? { ...s.prefs[p.type], type: p.type } : pref;
+      pref === undefined && p ? { ...own, ...s.prefs[p.type], type: p.type } : pref;
     const patch = { sessions };
     if (choice) {
       sessions.push(createSession(choice, at));
@@ -215,6 +232,24 @@ function App({ initial }) {
       active = false;
     };
   }, [db, status, today, attempt]);
+  // Safety rules run on-device against recorded data. Merging never deletes
+  // flags; it only updates when something changed (no "Saved" toast).
+  useEffect(() => {
+    const merged = mergeFlags(db, evaluate(db, now), now);
+    const sig = (fl) =>
+      JSON.stringify(
+        (fl || []).map((x) => [
+          x.ruleId,
+          x.status,
+          x.lastSeen,
+          x.current,
+          x.evidence?.key,
+          x.resolvedOn,
+        ]),
+      );
+    if (sig(merged) !== sig(db.safetyFlags))
+      save({ safetyFlags: merged }, undefined, true);
+  }, [db, now]);
   useEffect(() => {
     if (modal) {
       dialog.current.showModal();
@@ -268,6 +303,7 @@ function App({ initial }) {
   const lastPeriod = db.periods
     .toSorted((a, b) => a.start.localeCompare(b.start))
     .at(-1);
+  const { ph } = usePhase(db, f);
   const check =
     f.check &&
     (db.asked?.id !== lastPeriod?.id ||
@@ -388,6 +424,7 @@ function App({ initial }) {
             </button>
           </div>
         )}
+        <UrgentAlerts db={db} save={save} />
         <div className={"page " + (p ? "running" : "")} key={page}>
           {View ? (
             <View {...props} />
@@ -407,17 +444,21 @@ function App({ initial }) {
                         : "Track your cycle"}
                   </h2>
                   <p>
-                    {f.ongoing ? "Period in progress. " : ""}
+                    {f.ongoing
+                      ? "Period in progress. "
+                      : ph
+                        ? phaseLabel(ph) + ". "
+                        : ""}
                     {f.mid
-                      ? "Next period estimated " +
+                      ? "Next period: best estimate " +
+                        short(f.mid) +
+                        " (possibly " +
                         short(f.early) +
                         " – " +
                         short(f.late) +
-                        "."
+                        ")."
                       : lastPeriod
-                        ? f.check
-                          ? "Your last estimate has passed."
-                          : f.reason
+                        ? f.reason
                         : "Log your period to see your cycle days and personal predictions."}
                   </p>
                   <button
@@ -444,9 +485,13 @@ function App({ initial }) {
                   <h2>Did another period begin?</h2>
                   <div className="row">
                     <button onClick={() => open("period", today)}>
-                      Yes, log it
+                      Yes, I forgot to log it
                     </button>
-                    {["No", "Unsure", "Later"].map((x) => (
+                    {[
+                      ["No", "No"],
+                      ["Unsure", "I'm unsure"],
+                      ["Later", "Ask me later"],
+                    ].map(([x, label]) => (
                       <button
                         key={x}
                         onClick={() =>
@@ -462,10 +507,14 @@ function App({ initial }) {
                           })
                         }
                       >
-                        {x}
+                        {label}
                       </button>
                     ))}
                   </div>
+                  <p>
+                    Your period is later than your usual range. Luma never adds
+                    a period for you: if one started, log it with its real date.
+                  </p>
                 </div>
               )}
               <div className="week">
@@ -537,6 +586,13 @@ function App({ initial }) {
                     ))}
                   </div>
                 </section>
+              </div>
+              <div className="duo hl-duo">
+                <PhaseCard db={db} f={f} />
+                <NextPeriodCard f={f} />
+              </div>
+              <div className="hl-safety">
+                <DiscussCards db={db} save={save} />
               </div>
               {p && status !== "enabled" && (
                 <div className="card">

@@ -16,8 +16,16 @@ import {
   Plus,
   PencilLine,
 } from "lucide-react";
+import { forecastV2 as forecast } from "./prediction/engine.mjs";
+import { phaseFor, EXPLAINERS, DISCLAIMER } from "./prediction/phases.mjs";
 import {
-  forecast,
+  NextPeriodCard,
+  AccuracyCard,
+  HealthNotes,
+  usePhase,
+  PHASE_COLORS,
+} from "./Health";
+import {
   iso,
   today,
   days,
@@ -47,6 +55,10 @@ const groups = {
     "Diarrhoea",
     "Discharge",
     "Irritation",
+    "Fever",
+    "Vomiting",
+    "Rash",
+    "Fainting",
   ],
   Mood: [
     "Mood changes",
@@ -206,6 +218,7 @@ export function Log({ db, save, close, arg }) {
         <Chips
           choices={[
             "Clots",
+            "Large clots",
             "Leakage",
             "Overnight leakage",
             "Saturated",
@@ -214,6 +227,7 @@ export function Log({ db, save, close, arg }) {
           active={l.extras}
           change={(extras) => update({ extras })}
         />
+        <p>Large clots: bigger than about 2.5 cm.</p>
         <div className="cy-grid">
           {[
             ["ml", "Cup volume (mL)"],
@@ -399,9 +413,14 @@ export function Period({ arg, save, db, close }) {
         ? [...(old.revisions || []), { ...old, revisions: undefined }]
         : [],
     };
-    const saved = db.estimates?.findLast(
-      (v) => v.start === last?.start && iso(v.created) < p.start,
+    const logged = db.forecastLog?.findLast(
+      (v) => v.basedOn === last?.start && v.issued < p.start,
     );
+    const saved = logged
+      ? { ...logged, mid: logged.best, early: logged.q10, late: logged.q90 }
+      : db.estimates?.findLast(
+          (v) => v.start === last?.start && iso(v.created) < p.start,
+        );
     if (!old && saved && p.start > last.start) {
       next.predicted = saved.mid;
       next.basedOn = last.start;
@@ -414,7 +433,7 @@ export function Period({ arg, save, db, close }) {
         early: fc.early,
         late: fc.late,
         reason: fc.reason,
-        version: 1,
+        model: fc.model,
       };
     }
     save({ periods: [...db.periods.filter((q) => q.id !== next.id), next] });
@@ -539,28 +558,7 @@ const periodOn = (db, d) =>
             p.start),
   );
 function Forecast({ db, open }) {
-  const f = forecast(db);
-  return (
-    <div className="card">
-      <h3>
-        {f.mid ? fmt(f.early, "d MMM") + " – " + fmt(f.late) : "Next period"}
-      </h3>
-      {f.mid && <p>Estimated start around {fmt(f.mid)}.</p>}
-      <p>{f.reason}</p>
-      {f.duration && (
-        <p>
-          Typical period length • {f.duration} days
-          {f.ongoing && !f.ongoing.approx
-            ? " · Estimated final day " +
-              fmt(move(f.ongoing.start, f.duration - 1))
-            : ""}
-        </p>
-      )}
-      <button onClick={() => open("period", f.ongoing || today())}>
-        {f.ongoing ? "Edit current period" : "Log period"}
-      </button>
-    </div>
-  );
+  return <NextPeriodCard f={forecast(db)} open={open} />;
 }
 export function Calendar({ db, open }) {
   const [d, pick] = useState(today);
@@ -572,6 +570,19 @@ export function Calendar({ db, open }) {
     end: endOfWeek(endOfMonth(month), { weekStartsOn: 1 }),
   });
   const predicted = (x) => !!f.mid && f.early <= x && x <= f.late;
+  const { ov, last } = usePhase(db, f);
+  const showFertile = ov.status === "shown";
+  const maxP = f.pmf ? Math.max(...f.pmf.probs) : 1;
+  const startChance = (x) =>
+    f.pmf && x >= f.pmf.from ? f.pmf.probs[days(x, f.pmf.from)] || 0 : 0;
+  const phaseOn = (x) =>
+    f.mid && last && x >= last.start && x < f.late
+      ? phaseFor(db, f, x, ov)
+      : null;
+  const fertileDay = (x) => showFertile && ov.fertileDays.includes(x);
+  const ovulationDay = (x) =>
+    showFertile && ov.core[0] <= x && x <= ov.core[1];
+  const selectedPhase = phaseOn(d);
   return (
     <div className="cy cy-panes">
       <div className="card">
@@ -603,20 +614,43 @@ export function Calendar({ db, open }) {
                 : "period"
               : predicted(x)
                 ? "estimate"
-                : "";
+                : ovulationDay(x)
+                  ? "ovulation"
+                  : fertileDay(x)
+                    ? "fertile"
+                    : "";
+            const ph = !item && phaseOn(x);
             return (
               <button
                 key={x}
-                aria-label={[fmt(x), kind, db.logs[x] && "daily log"]
+                aria-label={[
+                  fmt(x),
+                  kind === "estimate"
+                    ? "predicted period"
+                    : kind === "fertile"
+                      ? "estimated fertile window"
+                      : kind === "ovulation"
+                        ? "estimated ovulation"
+                        : kind,
+                  ph && ph.phase + " (estimated)",
+                  db.logs[x] && "daily log",
+                ]
                   .filter(Boolean)
                   .join(", ")}
                 aria-pressed={x === d}
                 className={[
                   kind,
+                  ph ? "phase" : "",
                   db.logs[x] ? "logged" : "",
                   month.getMonth() !== date.getMonth() ? "outside" : "",
                   x === today() ? "now" : "",
                 ].join(" ")}
+                style={{
+                  ...(ph ? { "--phase": PHASE_COLORS[ph.phase] } : {}),
+                  ...(kind === "estimate"
+                    ? { "--p": startChance(x) / maxP }
+                    : {}),
+                }}
                 onClick={() => pick(x)}
               >
                 {date.getDate()}
@@ -625,13 +659,26 @@ export function Calendar({ db, open }) {
           })}
         </div>
         <div className="cy-legend">
-          {["period", "approximate", "estimate", "logged"].map((c) => (
+          {[
+            ["period", "Recorded period"],
+            ["approximate", "Approximate"],
+            ["estimate", "Predicted start (darker = more likely)"],
+            ...(showFertile
+              ? [
+                  ["fertile", "Estimated fertile window"],
+                  ["ovulation", "Most likely ovulation days (estimated)"],
+                ]
+              : []),
+            ["phase", "Estimated phase"],
+            ["logged", "Logged"],
+          ].map(([c, label]) => (
             <span key={c}>
               <i className={c} />
-              {c}
+              {label}
             </span>
           ))}
         </div>
+        {showFertile && <p>{DISCLAIMER}</p>}
         <button onClick={() => pick(today())}>Today</button>
       </div>
       <div className="cy-column">
@@ -641,11 +688,23 @@ export function Calendar({ db, open }) {
             {p
               ? periodLabel(p)
               : predicted(d)
-                ? "Possible period start"
+                ? "Possible period start · about " +
+                  Math.max(1, Math.round(startChance(d) * 100)) +
+                  "% chance it starts on this day"
                 : d <= today() && !db.logs[d]
                   ? "Nothing logged for this day."
                   : ""}
           </p>
+          {selectedPhase && !p && (
+            <p>
+              <b>
+                {selectedPhase.phase}
+                {selectedPhase.certainty === "recorded" ? "" : " (estimated)"}
+              </b>
+              {" · "}
+              {EXPLAINERS[selectedPhase.phase]}
+            </p>
+          )}
           {db.logs[d] && <p>{summary(db.logs[d])}</p>}
           {d <= today() && (
             <div className="cy-chips">
@@ -767,7 +826,7 @@ export function History({ db, open }) {
     </div>
   );
 }
-export function Insights({ db, open }) {
+export function Insights({ db, open, save }) {
   const all = chronological(db.periods),
     spans = intervals(all),
     a = spans.filter(Boolean),
@@ -813,6 +872,8 @@ export function Insights({ db, open }) {
     <div className="cy cy-panes">
       <div className="cy-column">
         <Forecast db={db} open={open} />
+        <AccuracyCard db={db} />
+        <HealthNotes db={db} save={save} open={open} />
         <div className="card">
           <h3>Before your period</h3>
           {names.length ? (

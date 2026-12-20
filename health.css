@@ -1,0 +1,265 @@
+.hl-phase h2,
+.hl-next h2,
+.hl-discuss h2,
+.hl-urgent h2 {
+  font-size: 1.25rem;
+}
+.hl-phase p,
+.hl-next p,
+.hl-discuss p,
+.hl-urgent p {
+  margin: 0.55rem 0;
+}
+.muted {
+  color: var(--muted);
+}
+.eyebrow {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--teal);
+  font-weight: 700;
+}
+.hl-phaseTop {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.phaseArc {
+  width: 128px;
+  flex: none;
+}
+.phaseArc path {
+  fill: none;
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+.phaseArc path.estimated {
+  stroke-dasharray: 5 2.5;
+  opacity: 0.85;
+}
+.phaseArc .track {
+  fill: none;
+  stroke: #eef4f4;
+  stroke-width: 11;
+}
+.phaseArc .marker {
+  fill: white;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.phaseArc text {
+  text-anchor: middle;
+  fill: var(--ink);
+}
+.phaseArc .big {
+  font: 800 26px var(--display);
+}
+.phaseArc .small {
+  font-size: 10px;
+  fill: var(--muted);
+}
+.hl-certainty {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+.hl-fertile {
+  border: 2px dashed #e0b553;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.hl-fertile p {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.hl-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 7px;
+}
+.hl-phase details,
+.hl-discuss details,
+.hl-urgent details {
+  margin: 8px 0;
+}
+.hl-phase summary,
+.hl-discuss summary,
+.hl-urgent summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--teal);
+}
+.hl-dates {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 12px 0;
+}
+.hl-dates dt {
+  color: var(--muted);
+}
+.hl-dates dd {
+  margin: 0;
+  font-weight: 700;
+}
+.hl-dates dd:first-of-type {
+  font: 800 1.25rem var(--display);
+}
+.hl-chip {
+  font-size: 0.82rem;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hl-duo {
+  margin-top: 18px;
+}
+.hl-chip.high {
+  background: var(--mint);
+  color: var(--teal);
+}
+.hl-chip.moderate {
+  background: #fdf1d8;
+  color: #7a5615;
+}
+.hl-chip.low {
+  background: #eef1f6;
+  color: #4b5b73;
+}
+.hl-note {
+  background: #f4f7fb;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.hl-discuss {
+  border-color: #cfe2e0;
+  background: #fbfefd;
+}
+.hl-urgent {
+  border: 2px solid #c2514f;
+  background: #fff7f6;
+  margin-bottom: 18px;
+}
+.hl-urgent .tile {
+  background: #f8dcda;
+  color: #9b302f;
+}
+.hl-emergency {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+  color: #8f2d2b;
+}
+.hl-safety {
+  display: grid;
+  gap: 18px;
+  margin: 18px 0;
+}
+.hl-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 14px;
+  font-size: 0.93rem;
+}
+.hl-table th,
+.hl-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.hl-table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.hl-doctor {
+  overflow-x: auto;
+}
+.hl-doctor > h2 {
+  padding-right: 48px;
+}
+.hl-doctor > button.primary {
+  margin: 10px 0 4px;
+}
+.hl-table td:not(:last-child),
+.hl-table th {
+  white-space: nowrap;
+}
+.printonly {
+  display: none;
+}
+/* Calendar additions */
+.cy .cy-calendar .phase {
+  box-shadow: inset 0 -3px 0 var(--phase);
+}
+.cy .cy-calendar button.estimate {
+  background: rgb(17 105 97 / calc(0.1 + var(--p, 0.5) * 0.45));
+  border: 1.5px solid #6fb3a8;
+}
+.cy .cy-legend i.estimate {
+  background: #b6dcd6;
+  border: 1.5px solid #6fb3a8;
+}
+.cy .cy-legend span {
+  text-transform: none;
+}
+.cy .cy-calendar button.fertile,
+.cy-legend .fertile {
+  border: 2px dashed #d9a63a;
+}
+.cy .cy-calendar button.ovulation,
+.cy-legend .ovulation {
+  border: 2px dashed #b9781b;
+  background: #fdf3df;
+}
+.cy-legend .phase {
+  background: linear-gradient(90deg, #d9837f, #7fc4b0, #e9bd5f, #86a9d4, #a28dcb);
+}
+@media (max-width: 580px) {
+  .hl-phaseTop {
+    gap: 12px;
+  }
+  .phaseArc {
+    width: 104px;
+  }
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .hl-doctor,
+  .hl-doctor * {
+    visibility: visible;
+  }
+  .hl-doctor {
+    position: absolute;
+    inset: 0;
+    padding: 12mm;
+    background: white;
+  }
+  .noprint,
+  .dismiss {
+    display: none !important;
+  }
+  .printonly {
+    display: block;
+  }
+  dialog.backdrop,
+  .sheet {
+    position: static;
+    box-shadow: none;
+    overflow: visible;
+    max-height: none;
+  }
+}
+.hl-safety:empty {
+  display: none;
+}
+.hl-table td:last-child {
+  min-width: 180px;
+}

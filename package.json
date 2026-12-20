@@ -4,10 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test cycle.test.mjs timer.test.js push.test.mjs",
+    "test": "node --test cycle.test.mjs timer.test.js push.test.mjs prediction.test.mjs phases.test.mjs safety.test.mjs",
     "dev": "vite",
     "build": "vite build && node precache.js",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "backtest": "node scripts/backtest.mjs"
   },
   "keywords": [],
   "author": "",

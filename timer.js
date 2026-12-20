@@ -2,7 +2,9 @@ import { format, addDays, parseISO } from "date-fns";
 export const hour = 3600000;
 export const iso = (d) => format(d, "yyyy-MM-dd");
 export const local = (d) => format(d, "yyyy-MM-dd'T'HH:mm");
-export const time = (d) => format(d, "h:mm a");
+// Never throw while rendering: a damaged timestamp shows as "—".
+export const time = (d) =>
+  Number.isFinite(+d) && d !== null ? format(d, "h:mm a") : "—";
 export const lengthText = (ms) => {
   const n = Math.floor(Math.abs(ms) / 60000);
   return (n >= 60 ? Math.floor(n / 60) + "h " : "") + (n % 60) + "m";
@@ -20,19 +22,26 @@ export const defaults = {
 export function createSession(p, start) {
   const limit = p.type === "Tampon" ? Math.min(+p.limit || 8, 8) : +p.limit;
   const max = limit ? start + limit * hour : null;
+  // Missing or invalid check interval falls back to 4 hours (the app default).
+  const hours = +p.hours > 0 ? +p.hours : 4;
   return {
     id: crypto.randomUUID(),
     ...p,
+    hours,
     zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     start,
     max,
-    due: Math.min(start + p.hours * hour, max ?? Infinity),
+    due: Math.min(start + hours * hour, max ?? Infinity),
   };
 }
 export function sleepAt(s, now) {
   const bed = +parseISO(iso(now) + "T" + s.bed);
   return now >= bed || now < +parseISO(iso(now) + "T" + s.wake);
 }
+// Period reminders count back from the start of the 80% range by default, or
+// from the best estimate. Existing users keep their old "early" choice.
+export const anchorOf = (s) =>
+  s.reminders?.anchor || (s.early === false ? "mostLikely" : "rangeStart");
 export function schedule(s, p, f, now) {
   const jobs = [];
   function add(id, at, body, product = false) {
@@ -72,7 +81,9 @@ export function schedule(s, p, f, now) {
     }
   if (f.mid && !f.ongoing)
     for (const lead of s.leads) {
-      const d = iso(addDays(parseISO(s.early ? f.early : f.mid), -lead));
+      const d = iso(
+        addDays(parseISO(anchorOf(s) === "rangeStart" ? f.early : f.mid), -lead),
+      );
       let at = +parseISO(d + "T" + s.at);
       if (s.sleep && sleepAt(s, at))
         at = +parseISO(
