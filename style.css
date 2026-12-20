@@ -696,15 +696,32 @@ button:enabled:active {
   .mobileOnly {
     display: inline-flex;
   }
+  /* Floating frosted-glass pill nav */
   .sidebar {
     z-index: 10;
     position: fixed;
-    inset: auto 0 0;
-    border: 0;
-    border-top: 1px solid var(--line);
-    padding: 6px 5px max(6px, env(safe-area-inset-bottom));
+    left: 50%;
+    right: auto;
+    top: auto;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(420px, calc(100% - 28px));
     height: auto;
-    box-shadow: 0 -2px 18px #14394b06;
+    overflow: visible;
+    padding: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(180%);
+    box-shadow:
+      0 10px 30px rgba(20, 57, 75, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .sidebar {
+      background: rgba(255, 255, 255, 0.94);
+    }
   }
   .sidebar .brand,
   .sidebar .settings {
@@ -713,23 +730,45 @@ button:enabled:active {
   .sidebar nav {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 0;
+    gap: 2px;
   }
   .sidebar nav button {
-    flex-direction: column;
+    position: relative;
     justify-content: center;
-    gap: 4px;
-    padding: 3px 0;
-    font-size: 0.8rem;
-    min-height: 58px;
+    padding: 0;
+    min-height: 50px;
+    border-radius: 999px;
+    background: transparent;
+    color: #3f5664;
+  }
+  .sidebar nav button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .sidebar nav button svg {
+    width: 24px;
+    height: 24px;
+  }
+  .sidebar nav button.active {
+    background: rgba(255, 255, 255, 0.75);
+    color: #09655e;
+    box-shadow: 0 2px 8px rgba(20, 57, 75, 0.1);
   }
   .sidebar nav button:nth-child(3) svg {
     background: var(--teal);
     color: white;
-    width: 31px;
-    height: 31px;
-    border-radius: 12px;
-    padding: 4px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    padding: 6px;
+  }
+  .sidebar nav button:nth-child(3).active {
+    background: transparent;
+    box-shadow: none;
   }
   .content {
     padding: 24px 22px calc(105px + env(safe-area-inset-bottom));
